@@ -40,4 +40,10 @@ describe('PublicProfile', () => {
     fireEvent.click(button);
     expect(onPublish).toHaveBeenCalled();
   });
+
+  it('hides the CTA when the owner has no publish handler', () => {
+    render(<PublicProfile user={baseUser} onFlyTo={vi.fn()} isOwner />);
+
+    expect(screen.queryByRole('button', { name: /share your first memory/i })).not.toBeInTheDocument();
+  });
 });

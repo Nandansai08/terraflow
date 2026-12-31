@@ -42,6 +42,10 @@ export default function PublicProfilePage() {
 
       try {
         const response = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+        if (response.status === 401 || response.status === 403) {
+          localStorage.removeItem('tf_token');
+          localStorage.removeItem('tf_uid');
+        }
         if (!response.ok) return;
         const profile = await response.json();
         if (!cancelled) setCurrentUser(profile);
@@ -92,7 +96,7 @@ export default function PublicProfilePage() {
     return () => { cancelled = true; };
   }, [username]);
 
-  const isOwner = authChecked && Boolean(currentUser && user && currentUser.username === user.username);
+  const isOwner = Boolean(currentUser && user && currentUser.id === user.id);
 
   function handleFlyTo(lat: number, lng: number) {
     globeRef.current?.flyTo(lat, lng, 90000);
@@ -136,7 +140,7 @@ export default function PublicProfilePage() {
       </div>
 
       {/* Loading state */}
-      {loadState === 'loading' && (
+      {(loadState === 'loading' || (loadState === 'loaded' && !authChecked)) && (
         <div style={{
           position: 'absolute', inset: 0, zIndex: 40,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -215,7 +219,7 @@ export default function PublicProfilePage() {
       )}
 
       {/* Profile panel overlay */}
-      {loadState === 'loaded' && user && (
+      {loadState === 'loaded' && authChecked && user && (
         <PublicProfile
           user={user}
           onFlyTo={handleFlyTo}

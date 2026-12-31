@@ -97,6 +97,7 @@ export default function HomePage() {
   const [searching, setSearching] = useState(false);
   const [activePost, setActivePost] = useState<any>(null);
   const [showPostModal, setShowPostModal] = useState(false);
+  const uploadAfterAuth = useRef(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showModeration, setShowModeration] = useState(false);
@@ -137,13 +138,20 @@ export default function HomePage() {
       return;
     }
 
+    if (openUpload) window.history.replaceState({}, '', '/');
+
     const stored = getToken();
     if (stored) hydrateSession(stored, openUpload);
     else {
       setAuthState('guest');
-      if (openUpload) setShowAuth(true);
+      if (openUpload) promptAuthForUpload();
     }
   }, []);
+
+  function promptAuthForUpload() {
+    uploadAfterAuth.current = true;
+    setShowAuth(true);
+  }
 
   async function hydrateSession(token: string, openUpload = false) {
     try {
@@ -160,7 +168,7 @@ export default function HomePage() {
       localStorage.removeItem('tf_token');
       localStorage.removeItem('tf_uid');
       setAuthState('guest');
-      if (openUpload) setShowAuth(true);
+      if (openUpload) promptAuthForUpload();
     }
   }
 
@@ -253,8 +261,6 @@ export default function HomePage() {
     setAuthError('');
     setAuthBusy(true);
 
-    const openUpload = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('upload') === '1';
-
     try {
       if (isRegister) {
         const response = await fetch(`${API}/auth/register`, {
@@ -287,9 +293,9 @@ export default function HomePage() {
       setEmail('');
       setPassword('');
       loadGlobePins();
-      if (openUpload) {
+      if (uploadAfterAuth.current) {
+        uploadAfterAuth.current = false;
         setShowPostModal(true);
-        window.history.replaceState({}, '', '/');
       }
     } catch (err: any) {
       setAuthError(err.message || 'Authentication failed');
@@ -635,7 +641,7 @@ export default function HomePage() {
       {showAuth && (
         <div className="tf-auth-overlay">
           <section className="tf-auth-card">
-            <button className="tf-close" onClick={() => setShowAuth(false)} aria-label="Close sign in"><X size={17} /></button>
+            <button className="tf-close" onClick={() => { uploadAfterAuth.current = false; setShowAuth(false); }} aria-label="Close sign in"><X size={17} /></button>
             <div className="tf-eyebrow">Join TerraFlow</div>
             <h2>
               {isRegister ? 'Create your memory map.' : 'Sign in when you are ready to share.'}

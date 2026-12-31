@@ -141,19 +141,15 @@ export default function PublicProfile({ user, onFlyTo, onPublish, isOwner = fals
         </div>
 
         {posts.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 20, fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>
-            <p style={{ margin: 0, lineHeight: 1.8 }}>
+          <div className="tf-empty-state">
+            <p>
               {isOwner
                 ? 'You haven’t shared a public memory yet. Pin your first story to the globe and let others discover your journey.'
                 : 'No public memories yet — this explorer hasn’t pinned any stories to the globe.'
               }
             </p>
             {isOwner && onPublish && (
-              <button
-                className="tf-primary"
-                onClick={onPublish}
-                style={{ marginTop: 16, width: '100%' }}
-              >
+              <button type="button" className="tf-primary" onClick={onPublish}>
                 Share your first memory
               </button>
             )}
