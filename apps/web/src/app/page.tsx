@@ -97,6 +97,7 @@ export default function HomePage() {
   const [searching, setSearching] = useState(false);
   const [activePost, setActivePost] = useState<any>(null);
   const [showPostModal, setShowPostModal] = useState(false);
+  const uploadAfterAuth = useRef(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showModeration, setShowModeration] = useState(false);
@@ -119,6 +120,7 @@ export default function HomePage() {
     const token = params.get('token');
     const userId = params.get('userId');
     const errCode = params.get('error');
+    const openUpload = params.get('upload') === '1';
 
     if (errCode) {
       window.history.replaceState({}, '', '/');
@@ -132,16 +134,26 @@ export default function HomePage() {
       localStorage.setItem('tf_token', token);
       localStorage.setItem('tf_uid', userId);
       window.history.replaceState({}, '', '/');
-      hydrateSession(token);
+      hydrateSession(token, openUpload);
       return;
     }
 
+    if (openUpload) window.history.replaceState({}, '', '/');
+
     const stored = getToken();
-    if (stored) hydrateSession(stored);
-    else setAuthState('guest');
+    if (stored) hydrateSession(stored, openUpload);
+    else {
+      setAuthState('guest');
+      if (openUpload) promptAuthForUpload();
+    }
   }, []);
 
-  async function hydrateSession(token: string) {
+  function promptAuthForUpload() {
+    uploadAfterAuth.current = true;
+    setShowAuth(true);
+  }
+
+  async function hydrateSession(token: string, openUpload = false) {
     try {
       const response = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) throw new Error('Session expired');
@@ -149,10 +161,14 @@ export default function HomePage() {
       setCurrentUser(user);
       setAuthState('authenticated');
       loadGlobePins();
+      if (openUpload) {
+        setShowPostModal(true);
+      }
     } catch {
       localStorage.removeItem('tf_token');
       localStorage.removeItem('tf_uid');
       setAuthState('guest');
+      if (openUpload) promptAuthForUpload();
     }
   }
 
@@ -277,6 +293,10 @@ export default function HomePage() {
       setEmail('');
       setPassword('');
       loadGlobePins();
+      if (uploadAfterAuth.current) {
+        uploadAfterAuth.current = false;
+        setShowPostModal(true);
+      }
     } catch (err: any) {
       setAuthError(err.message || 'Authentication failed');
     } finally {
@@ -621,7 +641,7 @@ export default function HomePage() {
       {showAuth && (
         <div className="tf-auth-overlay">
           <section className="tf-auth-card">
-            <button className="tf-close" onClick={() => setShowAuth(false)} aria-label="Close sign in"><X size={17} /></button>
+            <button className="tf-close" onClick={() => { uploadAfterAuth.current = false; setShowAuth(false); }} aria-label="Close sign in"><X size={17} /></button>
             <div className="tf-eyebrow">Join TerraFlow</div>
             <h2>
               {isRegister ? 'Create your memory map.' : 'Sign in when you are ready to share.'}

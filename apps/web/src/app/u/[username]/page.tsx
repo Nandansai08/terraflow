@@ -20,6 +20,8 @@ export default function PublicProfilePage() {
   const globeRef = useRef<CesiumGlobeHandle>(null);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [user, setUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [pins, setPins] = useState<GlobePin[]>([]);
 
   useEffect(() => {
@@ -29,6 +31,30 @@ export default function PublicProfilePage() {
     }
 
     let cancelled = false;
+
+    async function fetchCurrentUser() {
+      if (typeof window === 'undefined') return;
+      const token = localStorage.getItem('tf_token');
+      if (!token) {
+        if (!cancelled) setAuthChecked(true);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+        if (response.status === 401 || response.status === 403) {
+          localStorage.removeItem('tf_token');
+          localStorage.removeItem('tf_uid');
+        }
+        if (!response.ok) return;
+        const profile = await response.json();
+        if (!cancelled) setCurrentUser(profile);
+      } catch {
+        // Ignore auth failures on profile pages.
+      } finally {
+        if (!cancelled) setAuthChecked(true);
+      }
+    }
 
     async function fetchProfile() {
       try {
@@ -65,12 +91,19 @@ export default function PublicProfilePage() {
       }
     }
 
+    fetchCurrentUser();
     fetchProfile();
     return () => { cancelled = true; };
   }, [username]);
 
+  const isOwner = Boolean(currentUser && user && currentUser.id === user.id);
+
   function handleFlyTo(lat: number, lng: number) {
     globeRef.current?.flyTo(lat, lng, 90000);
+  }
+
+  function handlePublish() {
+    router.push('/?upload=1');
   }
 
   function handlePinClick(id: string) {
@@ -107,7 +140,7 @@ export default function PublicProfilePage() {
       </div>
 
       {/* Loading state */}
-      {loadState === 'loading' && (
+      {(loadState === 'loading' || (loadState === 'loaded' && !authChecked)) && (
         <div style={{
           position: 'absolute', inset: 0, zIndex: 40,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -186,10 +219,12 @@ export default function PublicProfilePage() {
       )}
 
       {/* Profile panel overlay */}
-      {loadState === 'loaded' && user && (
+      {loadState === 'loaded' && authChecked && user && (
         <PublicProfile
           user={user}
           onFlyTo={handleFlyTo}
+          onPublish={handlePublish}
+          isOwner={isOwner}
         />
       )}
     </main>
